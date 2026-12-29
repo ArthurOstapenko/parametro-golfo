@@ -85,9 +85,15 @@ def formal(pr, carpeta):
     with tempfile.TemporaryDirectory() as tmp:
         destino = Path(tmp) / nombre
         (destino / "bpb").mkdir(parents=True)
+        faltan = []
         for archivo in ["envio.json", *(f"bpb/{c}.json" for c in CORTES)]:
             datos = descargar(crudo(pr, f"{carpeta}/{archivo}"))
+            if datos is None:
+                faltan.append(archivo)
+                continue
             (destino / archivo).write_text(json.dumps(datos), encoding="utf-8")
+        if faltan:
+            raise ValueError("Genera con leaderboard/preparar_envio.py los archivos que faltan: " + ", ".join(faltan))
         envio = comprobar(destino)
     if envio.get("semana") != semana or not isinstance(envio.get("base"), str):
         raise ValueError("semana o base incorrecta")

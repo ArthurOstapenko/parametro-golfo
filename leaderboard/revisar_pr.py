@@ -2,11 +2,9 @@
 import json
 import os
 import re
-import subprocess
 from pathlib import Path
 
-from comun import CORTES, SEMANA, comprobar
-from propuestas import experimento
+from propuestas import REPO, experimento, formal, paginas
 
 
 def revisar(pr):
@@ -15,18 +13,13 @@ def revisar(pr):
     if carpetas:
         if len(carpetas) != 1 or any(not r.startswith("leaderboard/envios/") for r in rutas):
             return "Separa el código del envío. Cada PR de envío debe añadir solo una carpeta."
-        carpeta = Path(carpetas.pop())
-        if len(carpeta.parts) != 4 or not carpeta.is_dir():
-            return "Usa leaderboard/envios/SEMANA/nombre/ para tu envío."
-        archivos = ["envio.json", *(f"bpb/{c}.json" for c in CORTES)]
-        faltan = [a for a in archivos if not (carpeta / a).is_file()]
-        if faltan:
-            return "Genera con leaderboard/preparar_envio.py los archivos que faltan: " + ", ".join(faltan)
-        d = comprobar(carpeta)
-        if not SEMANA.fullmatch(carpeta.parent.name) or d.get("semana") != carpeta.parent.name:
-            return "Corrige semana en envio.json para que coincida con la carpeta."
+        carpeta = carpetas.pop()
+        try:
+            d = formal(pr, carpeta)
+        except ValueError as error:
+            return str(error)
         if d.get("base") != "baseline" and d.get("base") not in [
-                str(p.relative_to("leaderboard/envios")) for p in Path("leaderboard/envios").glob("*/*") if p != carpeta]:
+                str(p.relative_to("leaderboard/envios")) for p in Path("leaderboard/envios").glob("*/*") if str(p) != carpeta]:
             return "Indica como base baseline o la carpeta de un envío anterior."
         return None
 
@@ -44,14 +37,19 @@ def revisar(pr):
         return "Falta la evaluación final. Añade results_ck_100.json o enlaza la publicación de GitHub que lo contiene."
 
 
+def datos_pr(evento):
+    # La copia local es main. Consulta las rutas de la PR sin descargar su código.
+    numero = evento["number"]
+    archivos = paginas(f"repos/{REPO}/pulls/{numero}/files?per_page=100")
+    rutas = [f["filename"] for pagina in archivos for f in pagina if f["status"] != "removed"]
+    return dict(rutas=rutas, number=numero, author=evento["user"], title=evento["title"],
+                body=evento["body"] or "", headRefOid=evento["head"]["sha"])
+
+
 if __name__ == "__main__":
     evento = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())["pull_request"]
-    # HEAD es el merge de prueba de GitHub y su primer padre es la base de la PR.
-    rutas = subprocess.check_output(["git", "diff", "--name-only", "--diff-filter=d", "-z", "HEAD^1", "HEAD"])
     try:
-        aviso = revisar(dict(rutas=os.fsdecode(rutas).split("\0")[:-1], number=evento["number"],
-                             author=evento["user"], title=evento["title"], body=evento["body"] or "",
-                             headRefOid=evento["head"]["sha"]))
+        aviso = revisar(datos_pr(evento))
     except (ValueError, KeyError, TypeError, AttributeError, OverflowError, RecursionError) as error:
         aviso = f"Revisa los JSON con el validador de la guía. {error}"
     if aviso:

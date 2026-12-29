@@ -247,6 +247,7 @@ class PropuestasTest(unittest.TestCase):
             return comun.leer(BASE / "bpb" / url.split("/")[-1])
         pr = dict(self.pr, rutas=[carpeta + "/envio.json"], baseRefName="experimento/otra")
         with patch("propuestas.descargar", side_effect=datos):
+            self.assertIsNone(revisar_pr.revisar(pr))
             d = propuestas.incorporar({"baseline": self.base}, [pr])["pr-88"]
         self.assertEqual(d["autores"], ["Kai", "Lin"])
         self.assertEqual(generar.estado(d, set()), "Sin verificar")
@@ -269,7 +270,19 @@ class PropuestasTest(unittest.TestCase):
 
     def test_aviso_de_envio_formal_incompleto(self):
         ruta = "leaderboard/envios/2026-S53/prueba/envio.json"
-        with patch.object(Path, "is_dir", return_value=True), patch.object(Path, "is_file", return_value=False):
+        with patch("propuestas.descargar", return_value=None):
             aviso = revisar_pr.revisar(dict(self.pr, rutas=[ruta]))
         self.assertIn("envio.json", aviso)
         self.assertIn("bpb/ck_100.json", aviso)
+
+    def test_aviso_de_fork_usa_el_commit_del_evento_y_pagina_las_rutas(self):
+        evento = dict(number=88, head={"sha": self.pr["headRefOid"]}, user=self.pr["author"],
+                      title="Prueba", body=None)
+        archivos = [[{"filename": "borrado", "status": "removed"}],
+                    [{"filename": "modelo/results_ck_100.json", "status": "added"}]]
+        with patch("revisar_pr.paginas", return_value=archivos) as consulta:
+            pr = revisar_pr.datos_pr(evento)
+        consulta.assert_called_once_with(f"repos/{propuestas.REPO}/pulls/88/files?per_page=100")
+        self.assertEqual(pr["rutas"], self.pr["rutas"])
+        self.assertEqual(pr["headRefOid"], evento["head"]["sha"])
+        self.assertEqual(pr["body"], "")
