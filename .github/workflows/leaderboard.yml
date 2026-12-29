@@ -32,6 +32,9 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
+      - name: Preparar la imagen de Discord
+        run: |
+          python -m pip install --only-binary=:all: Pillow==13.0.0
       - name: Validar y generar las dos vistas
         env:
           GH_TOKEN: ${{ github.token }}
@@ -48,5 +51,5 @@ jobs:
           DISCORD_MESSAGE_URL: ${{ secrets.DISCORD_MESSAGE_URL }}
         run: |
           curl --silent --show-error --fail --retry 4 --max-time 30 \
-            --request PATCH --header 'Content-Type: application/json' \
-            --data-binary "@$RUNNER_TEMP/discord.json" --output /dev/null "$DISCORD_MESSAGE_URL"
+            --request PATCH --form "payload_json=<$RUNNER_TEMP/discord.json;type=application/json" \
+            --form "files[0]=@$RUNNER_TEMP/discord.png;type=image/png" --output /dev/null "$DISCORD_MESSAGE_URL"

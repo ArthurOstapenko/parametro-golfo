@@ -79,33 +79,3 @@ def clasificacion(envios):
             anterior_bpb = d["ponderado"]
         filas.append((puesto, autor, d))
     return filas
-
-
-def discord(envios):
-    base = envios["baseline"]["ponderado"]
-    filas = clasificacion(envios)
-    lineas = []
-    for puesto, autor, d in filas:
-        medalla = {1: "🥇", 2: "🥈", 3: "🥉"}.get(puesto, f"**{puesto}.**")
-        mejora = (1 - d["ponderado"] / base) * 100
-        marca = f'{d["ponderado"]:.4f} BPB | {mejora:+.2f} %'.replace(".", ",")
-        nombre = d["nombre"] if len(d["nombre"]) <= 27 else d["nombre"][:26] + "…"
-        lineas.append(f'{medalla} **{autor}** | [{nombre}]({URL}/pull/{d["pr"]}) | `{marca}`')
-    visibles = lineas[:20]
-    while sum(len(l) + 1 for l in visibles) > 3800:
-        visibles.pop()
-    texto = "\n".join(visibles) or "Todavía no hay marcas válidas."
-    if len(lineas) > len(visibles):
-        texto += "\n\nConsulta el resto de la clasificación en GitHub."
-    return {
-        "allowed_mentions": {"parse": []},
-        "embeds": [{
-            "title": "🏆 Minigolfo | Clasificación histórica",
-            "url": URL + "/blob/main/leaderboard/LEADERBOARD.md",
-            "description": (
-                f"**Referencia | {base:.4f} BPB**".replace(".", ",")
-                + "\nGana el BPB más bajo. El porcentaje indica la mejora frente a la referencia.\n\n" + texto
-            ),
-            "color": 0x5865F2,
-        }],
-    }

@@ -12,7 +12,8 @@ import sys
 from pathlib import Path
 
 from comun import RAIZ, SEMANA, comprobar
-from historico import URL, aceptados, clasificacion, discord
+from historico import URL, aceptados, clasificacion
+from imagen import discord
 from propuestas import incorporar, propuestas
 
 CABECERA = """# Leaderboard de minigolfo
@@ -119,7 +120,7 @@ def generar(envios, verificados):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--comprobar", type=Path, help="solo comprueba la carpeta de un envío")
-    ap.add_argument("--discord", type=Path, help="escribe también el mensaje de Discord en JSON")
+    ap.add_argument("--discord", type=Path, help="escribe también el mensaje de Discord en JSON y PNG")
     args = ap.parse_args()
     if args.comprobar:
         try:
@@ -136,7 +137,8 @@ def main():
         if not d["referencia"]:
             print(id_marca(d))
     if args.discord:
-        args.discord.write_text(json.dumps(discord(envios), ensure_ascii=False), encoding="utf-8")
+        mensaje = discord(envios, args.discord.with_suffix(".png"))
+        args.discord.write_text(json.dumps(mensaje, ensure_ascii=False), encoding="utf-8")
     verificados = set(json.loads((RAIZ / "verificados.json").read_text(encoding="utf-8")))
     (RAIZ / "LEADERBOARD.md").write_text(generar(envios, verificados), encoding="utf-8")
     print(f"Escrito leaderboard/LEADERBOARD.md con {len(envios)} entradas.")

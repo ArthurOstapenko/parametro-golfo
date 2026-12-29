@@ -149,17 +149,42 @@ class HistoricoTest(unittest.TestCase):
         texto = generar.generar(self.envios, set())
         self.assertNotIn("## Semana", texto)
         self.assertIn("/pull/42", texto)
-        mensaje = generar.discord(self.envios)
+        mensaje = self.mensaje()
         self.assertEqual(mensaje["allowed_mentions"], {"parse": []})
-        self.assertNotIn("/pull/43", mensaje["embeds"][0]["description"])
+        self.assertEqual(mensaje["embeds"], [])
+        alt = mensaje["attachments"][0]["description"]
+        self.assertIn("1. ADA  1,1000", alt)
+        self.assertIn("1. Kai  1,1000", alt)
+        self.assertIn("3. Lin  1,1200", alt)
+
+    def mensaje(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as tmp:
+            ruta = Path(tmp) / "discord.png"
+            mensaje = generar.discord(self.envios, ruta)
+            self.assertEqual(len(mensaje["attachments"]), 1)
+            self.assertEqual(mensaje["attachments"][0]["filename"], ruta.name)
+            with Image.open(ruta) as imagen:
+                self.assertEqual(imagen.format, "PNG")
+                imagen.verify()
+            return mensaje
 
     def test_discord_acota_el_mensaje_y_enlaza_el_historico(self):
         for i in range(25):
-            self.agregar(f"2027-S01/{'a'*38}{i}", ["b"*37 + str(i)], 1 + i/100, 100+i)
-        embed = generar.discord(self.envios)["embeds"][0]
-        self.assertLessEqual(len(embed["description"]), 4096)
-        self.assertEqual(embed["description"].count("/pull/"), 20)
-        self.assertIn("LEADERBOARD.md", embed["url"])
+            self.agregar(f"2027-S01/prueba{i}", [f"user{i}"], 1 + i/100, 100+i)
+        mensaje = self.mensaje()
+        alt = mensaje["attachments"][0]["description"]
+        self.assertIn("20. user19", alt)
+        self.assertNotIn("21. user20", alt)
+        self.assertIn("LEADERBOARD.md", mensaje["content"])
+
+    def test_discord_vacio_y_nombres_largos(self):
+        self.assertIn("Todavía no hay marcas", self.mensaje()["attachments"][0]["description"])
+        for i in range(20):
+            self.agregar(f"2027-S01/prueba{i}", ["W"*37 + str(i)], 1.2 + i/100, 100+i)
+        alt = self.mensaje()["attachments"][0]["description"]
+        self.assertLessEqual(len(alt), 1024)
+        self.assertIn("W"*37 + "0  1,2000  -", alt)
 
     def test_sin_pr_fusionada_no_puntua(self):
         self.agregar("2027-S01/primero", ["Ada"], 1.1, 41)
@@ -206,8 +231,8 @@ class PropuestasTest(unittest.TestCase):
             if cuenta:
                 self.assertEqual([a for _, a, _ in generar.clasificacion(datos)], ["Ada", "Kai"])
                 self.assertIn("Sin verificar (1/5 cortes)", generar.generar(datos, set()))
-                mensaje = generar.discord(datos)["embeds"][0]
-                self.assertNotIn("footer", mensaje)
+                with tempfile.TemporaryDirectory() as tmp:
+                    mensaje = generar.discord(datos, Path(tmp) / "discord.png")["attachments"][0]
                 for etiqueta in ("Provisional", "Fusionada", "verificar", "cortes"):
                     self.assertNotIn(etiqueta, mensaje["description"])
 
