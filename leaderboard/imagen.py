@@ -22,7 +22,10 @@ def dibujar(ruta, referencia, filas):
         lienzo.text((x, y), valor, font=fuente, fill=color, anchor=ancla)
 
     texto(48, 80, "Minigolfo", titulo)
-    texto(1152, 84, referencia, etiqueta, gris, "rm")
+    destacado = ImageFont.truetype(negrita, 31)
+    inicio = 1152 - destacado.getlength(referencia) - 48
+    lienzo.rounded_rectangle((inicio, 49, 1152, 117), radius=16, fill="#e1e4ec")
+    texto(1128, 83, referencia, destacado, "#191a20", "rm")
     texto(76, 182, "#", etiqueta, gris, "mm")
     texto(150, 182, "Participante", etiqueta, gris)
     texto(868, 182, "BPB ↓", etiqueta, gris, "rm")
@@ -41,7 +44,8 @@ def dibujar(ruta, referencia, filas):
             autor += "…"
         texto(150, y, autor, dato)
         texto(868, y, bpb, marca, ancla="rm")
-        texto(1152, y, mejora, dato, ancla="rm")
+        color = gris if mejora == "0,00%" else "#79dfac" if mejora.startswith("+") else "#ff8c90"
+        texto(1152, y, mejora, dato, color, "rm")
     imagen.save(ruta)
 
 
@@ -51,8 +55,9 @@ def discord(envios, ruta):
     filas = []
     for puesto, autor, d in clasificacion(envios)[:20]:
         bpb = d["ponderado"]
-        mejora = (1 - bpb / base) * 100
-        filas.append((puesto, autor, f"{bpb:.4f}".replace(".", ","), f"{mejora:+.2f}%".replace(".", ",")))
+        mejora = round((1 - bpb / base) * 100, 2)
+        porcentaje = f"{mejora:+.2f}%".replace(".", ",") if mejora else "0,00%"
+        filas.append((puesto, autor, f"{bpb:.4f}".replace(".", ","), porcentaje))
     dibujar(ruta, referencia, filas)
     alt = [f"Minigolfo. {referencia}. Gana el BPB más bajo."]
     for puesto, autor, bpb, mejora in filas:
